@@ -157,9 +157,12 @@ async function runRising() {
   }
   const ids = [...pending.keys()];
   const details = ids.length ? await fetchVideosByIds(ids) : [];
-  const items = details.map(it => normVideo(it, pending.get(it.id) || '上升中'));
+  // 过滤: 正在直播/预告, 以及超过 30 分钟的长视频(对复刻无参考价值, 且多为直播回放)
+  const items = details
+    .filter(it => !['live', 'upcoming'].includes((it.snippet || {}).liveBroadcastContent) && isoDur((it.contentDetails || {}).duration) <= 1800)
+    .map(it => normVideo(it, pending.get(it.id) || '上升中'));
   write('data/youtube_rising.json', { ts: new Date().toISOString(), region: REGION, windowHours: RISING_WINDOW_HOURS, items });
-  console.log(`已写入 data/youtube_rising.json: ${items.length} 条 (近${RISING_WINDOW_HOURS}小时, 分类成功 ${ok}/${cats.length})`);
+  console.log(`已写入 data/youtube_rising.json: ${items.length} 条 (近${RISING_WINDOW_HOURS}小时, 分类成功 ${ok}/${cats.length}, 过滤直播/超长 ${details.length - items.length} 条)`);
 }
 
 try {
